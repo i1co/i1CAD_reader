@@ -1,45 +1,55 @@
 # ICAD Reader
 
-Android CAD file reader for AutoCAD drawing formats.
+A read-only Android DWG drawing viewer, with a library and interaction style based on the user's successful IPDF Reader workflow.
 
-## Target platform
-- Android 17 runtime compatibility (API 37 device)
-- Compiles/targets stable Android API 36 until API 37 platform packages are available in the SDK repository
-- Kotlin + Jetpack Compose + Material 3
-- Application ID: `com.i1co.icadreader`
+## Target
+- Android 17 device compatibility; compile/target SDK 36 while API 37 platform packages are not available in the SDK repository used by CI.
+- Kotlin + Jetpack Compose.
+- Native C/C++ bridge through JNI.
+- Application ID: `com.i1co.icadreader`.
 
-## Current implementation
-- CAD library screen with recent files and search.
-- SAF file picker (no broad storage permission).
-- Receives a single file from other apps using `ACTION_VIEW` and `ACTION_SEND`, and first item from `ACTION_SEND_MULTIPLE`.
-- Copies imported documents into app-private storage so a source app's temporary content URI does not break reopening.
-- SQLite history, most-recent ordering, up to 100 stored drawings, and clear-history action.
-- Read-only viewer shell with an explicit message when the native renderer is not installed.
-- CAD engine adapter boundary and API 37 GitHub Actions build workflow.
+## DWG rendering engine (free/open source)
+ICAD Reader uses LibreDWG, a GNU GPL-3.0-or-later C library, as a Git submodule at `app/src/main/cpp/libredwg`. The DWG serializer, JNI bridge, Kotlin drawing model/decoder, and Canvas renderer are adapted from the GPL-3.0 CleanCAD Viewer project:
+https://github.com/june690602-blip/opendwg
 
-## Supported file extensions in the library
-- Required: `.dwg`, `.dwf`
-- Also accepted by the import workflow: `.dxf`, `.dwfx`
+The submodule is pinned to a known LibreDWG commit. Clone/build with submodules initialized:
+```bash
+git clone --recurse-submodules https://github.com/i1co/i1CAD_reader.git
+```
+For an existing clone:
+```bash
+git submodule update --init --recursive
+```
 
-Acceptance by the picker is not proof of rendering support. A real CAD engine is required to decode and render each format.
+## Implemented app workflow
+- DWG-only import using Android Storage Access Framework.
+- Receives DWG from other apps through Android VIEW/SEND intents.
+- Copies incoming documents to app-private storage for reliable reopening.
+- SQLite recent-file history (latest 100), search, and clear-history.
+- Native DWG parsing through LibreDWG/JNI.
+- 2D Canvas renderer with pinch zoom, drag/pan, double-tap fit and fit-to-screen action.
+- Read-only viewing; no save/edit operation is exposed.
 
-## Important: native CAD renderer is still a required integration
-The repository currently does **not** include a DWG/DWF rendering engine, and it does not yet produce a functional CAD-viewing APK. ICAD Reader needs a licensed ODA Android SDK package and its native libraries, or another engine with equivalent verified DWG and DWF support.
-
-ODA confirms that its Android `OdaAndroidApp` sample reads and renders DWG, DXF, JPG, DAE and DWF:
-- https://www.opendesign.com/faq/android-and-ios
-- https://docs.opendesign.com/td/td_sample_OdaAndroidApp.html
-
-ODA membership and redistribution terms must be checked before distributing the app:
-- https://www.opendesign.com/oda-membership
-
-Do not commit proprietary ODA SDK archives or native binaries to this public repository unless the applicable license expressly allows it. Integrate them in a private module and implement `CadDocumentEngine` / JNI rendering adapter.
+## Supported content and limitations
+This is a practical open-source DWG reader, not a full AutoCAD clone. DWG versions and advanced objects vary in coverage. LibreDWG documents that some advanced R2010+ objects can be skipped when unsupported. Test with representative drawings from the user's workflow before relying on it for production.
+- Primary target: 2D DWG drawings.
+- Complex proxy/custom objects, some dynamic blocks, external references, font substitutions, raster underlays, 3D solids and some advanced dimensions may not render completely.
+- Large drawings may require memory/performance tuning.
 
 ## Build
-Open in Android Studio with Android SDK Platform 37 installed and sync Gradle, then run:
+Requirements:
+- Android Studio / JDK 17
+- Android SDK Platform 36 and Build Tools 36.0.0
+- Android NDK 30.0.14904198
+- CMake 4.1.2
+- Git submodules initialized
 
+Build:
 ```bash
 gradle :app:assembleDebug
 ```
 
-A GitHub Actions workflow is included at `.github/workflows/android.yml`.
+GitHub Actions builds the debug APK and uploads it as a workflow artifact after the build succeeds.
+
+## License obligations
+LibreDWG and the adapted CleanCAD implementation are GPL-3.0. ICAD Reader must remain GPL-3.0 compatible when distributed with these components. Preserve source notices, provide the corresponding source and license to recipients, and review GPLv3 obligations before publishing or distributing APKs. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
