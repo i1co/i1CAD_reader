@@ -3,7 +3,8 @@
 Android CAD file reader for AutoCAD drawing formats.
 
 ## Target platform
-- Android 17 / API 37
+- Android 17 runtime compatibility (API 37 device)
+- Compiles/targets stable Android API 36 until API 37 platform packages are available in the SDK repository
 - Kotlin + Jetpack Compose + Material 3
 - Application ID: `com.i1co.icadreader`
 
