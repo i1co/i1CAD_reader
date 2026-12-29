@@ -86,7 +86,7 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
     fun refresh() {
         scope.launch { documents = withContext(Dispatchers.IO) { library.recent(100) } }
     }
-    fun import(uri: Uri) {
+    fun importDocument(uri: Uri) {
         if (busy) return
         busy = true
         scope.launch {
@@ -104,7 +104,7 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
     LaunchedEffect(incomingUri) {
         if (incomingUri != null && !incomingHandled) {
             incomingHandled = true
-            import(incomingUri)
+            importDocument(incomingUri)
         }
     }
 
