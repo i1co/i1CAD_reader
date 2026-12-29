@@ -64,7 +64,7 @@ class DrawingView @JvmOverloads constructor(
         this.activeSheet = null
         renderer.setDrawing(drawing)
         // displayExtents 밖 outlier entity를 영구 컬링 (Phase 9.2).
-        renderer.setRenderBounds(drawing.displayExtents ?: drawing.extents)
+        renderer.setRenderBounds(drawing.extents ?: drawing.displayExtents)
         if (width > 0 && height > 0) fitToScreen() else matrix = Matrix()
         invalidate()
     }
@@ -77,7 +77,7 @@ class DrawingView @JvmOverloads constructor(
 
     /** 화면에 도면 전체(또는 지정 bbox)가 들어오도록 Matrix를 초기화한다. */
     fun fitToScreen(box: BoundingBox? = null) {
-        val target = box ?: drawing?.displayExtents ?: drawing?.extents ?: return
+        val target = box ?: drawing?.extents ?: drawing?.displayExtents ?: return
         if (width <= 0 || height <= 0) return
         matrix = CoordTransform.fitMatrix(target, width, height)
         invalidate()
