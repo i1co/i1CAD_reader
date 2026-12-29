@@ -29,7 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.i1co.icadreader.cad.OdaEngineAvailability
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import io.github.june690602_blip.cleancad.NativeDwg
+import io.github.june690602_blip.cleancad.render.DrawingView
 import com.i1co.icadreader.data.CadDocument
 import com.i1co.icadreader.data.CadLibrary
 import kotlinx.coroutines.Dispatchers
@@ -114,9 +117,8 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Orange, background = Canvas)) {
         if (selected != null) {
-            CadViewerShell(
+            CadViewerScreen(
                 document = selected!!,
-                engineAvailable = OdaEngineAvailability.isPackaged,
                 onBack = { selected = null; refresh() }
             )
         } else {
@@ -161,7 +163,7 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("CAD WORKSPACE", color = Color(0xFFB8D7EE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text("Xem bản vẽ AutoCAD", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                                Text("DWG · DWF · DXF · DWFX", color = Color(0xFFD7E7F2), fontSize = 13.sp)
+                                Text("DWG · AutoCAD Drawing Viewer", color = Color(0xFFD7E7F2), fontSize = 13.sp)
                                 Button(onClick = { picker.launch(arrayOf("*/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
                                     Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("Chọn tệp CAD")
                                 }
@@ -193,7 +195,7 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
                                 Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Icon(Icons.Default.FolderOpen, null, tint = Blue, modifier = Modifier.size(36.dp))
                                     Text(if (search.isBlank()) "Chưa có bản vẽ nào" else "Không tìm thấy bản vẽ", fontWeight = FontWeight.SemiBold, color = Navy)
-                                    Text("Chọn tệp DWG, DWF hoặc DXF để thêm vào thư viện.", color = Color.Gray, fontSize = 12.sp)
+                                    Text("Chọn tệp DWG để xem bản vẽ AutoCAD.", color = Color.Gray, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -261,7 +263,26 @@ private fun CadDocumentRow(document: CadDocument, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CadViewerShell(document: CadDocument, engineAvailable: Boolean, onBack: () -> Unit) {
+private fun CadViewerScreen(document: CadDocument, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val drawingView = remember(context) { DrawingView(context) }
+    var loading by remember(document.localPath) { mutableStateOf(true) }
+    var error by remember(document.localPath) { mutableStateOf<String?>(null) }
+    var drawing by remember(document.localPath) { mutableStateOf<io.github.june690602_blip.cleancad.model.Drawing?>(null) }
+    var applied by remember(document.localPath) { mutableStateOf(false) }
+
+    LaunchedEffect(document.localPath) {
+        loading = true
+        error = null
+        try {
+            drawing = withContext(Dispatchers.IO) { NativeDwg.parseToDrawing(document.localPath) }
+        } catch (e: Exception) {
+            error = e.message ?: "Không thể giải mã bản vẽ DWG."
+        } finally {
+            loading = false
+        }
+    }
+
     Scaffold(
         containerColor = Color(0xFF101C28),
         topBar = {
@@ -269,33 +290,62 @@ private fun CadViewerShell(document: CadDocument, engineAvailable: Boolean, onBa
                 title = {
                     Column {
                         Text(document.displayName, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp)
-                        Text("CAD Viewer · .${document.extension}", color = Color(0xFFB9C8D4), fontSize = 10.sp)
+                        Text("DWG Viewer · Chỉ xem", color = Color(0xFFB9C8D4), fontSize = 10.sp)
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Quay lại", tint = Color.White) } },
+                actions = {
+                    TextButton(onClick = { drawingView.fitToScreen() }) {
+                        Text("Vừa màn hình", color = Color.White, fontSize = 11.sp)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF172B3D))
             )
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (!engineAvailable) {
-                    Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("CAD ENGINE CHƯA ĐƯỢC TÍCH HỢP", color = Color(0xFFFFB45C), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Đã nhập tệp thành công", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("ICAD Reader đã lưu bản vẽ trong bộ nhớ riêng. Để hiển thị hình học DWG/DWF thực tế, cần tích hợp thư viện ODA Android SDK có bản quyền và các thư viện native tương ứng.", color = Color(0xFFD0D9E0), fontSize = 13.sp)
-                        Text("Tệp: ${File(document.localPath).name}", color = Color(0xFF91A9BA), fontSize = 11.sp)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                AndroidView(
+                    factory = { drawingView },
+                    modifier = Modifier.fillMaxSize(),
+                    update = { view ->
+                        val loaded = drawing
+                        if (loaded != null && !applied) {
+                            view.setDrawing(loaded)
+                            applied = true
+                        }
                     }
-                } else {
-                    Text("ODA engine đã được nạp. Cần nối JNI renderer vào màn hình này.", color = Color.White)
+                )
+                if (loading) {
+                    Box(Modifier.fillMaxSize().background(Color(0xCC101C28)), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(color = Orange)
+                            Text("Đang giải mã bản vẽ DWG...", color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                }
+                error?.let { message ->
+                    Column(
+                        Modifier.align(Alignment.Center).padding(24.dp).background(Color(0xFF263746), RoundedCornerShape(16.dp)).padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Không đọc được bản vẽ", color = Color(0xFFFFB45C), fontWeight = FontWeight.Bold)
+                        Text(message, color = Color.White, fontSize = 12.sp)
+                        Text("Thử một tệp DWG khác hoặc lưu lại bản vẽ bằng định dạng DWG 2018/2013.", color = Color(0xFFCFD8DF), fontSize = 11.sp)
+                    }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(Color(0xFF172B3D)).padding(10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Text("Fit", color = Color(0xFFB9C8D4), fontSize = 12.sp)
-                Text("−", color = Color(0xFFB9C8D4), fontSize = 20.sp)
-                Text("100%", color = Color.White, fontSize = 12.sp)
-                Text("+", color = Color(0xFFB9C8D4), fontSize = 20.sp)
-                Text("Xoay", color = Color(0xFFB9C8D4), fontSize = 12.sp)
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF172B3D)).padding(horizontal = 14.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Kéo để di chuyển · Chụm để phóng to", color = Color(0xFFB9C8D4), fontSize = 10.sp)
+                Text(
+                    drawing?.let { it.entities.size.toString() + " đối tượng · " + it.layers.size + " layer" } ?: "DWG",
+                    color = Color.White, fontSize = 10.sp
+                )
             }
         }
     }
