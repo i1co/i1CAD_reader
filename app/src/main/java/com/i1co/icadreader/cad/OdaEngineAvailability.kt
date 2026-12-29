@@ -1,19 +1,10 @@
 package com.i1co.icadreader.cad
 
 /**
- * The public repository intentionally does not contain proprietary ODA binaries.
- * Place the licensed ODA Android sample/native libraries in the private integration
- * module before enabling this bridge.
+ * True only after the licensed ODA Android SDK native libraries AND the
+ * ICAD-specific JNI rendering adapter are packaged and wired to the viewer.
+ * Merely finding a native .so file is not proof that the renderer is usable.
  */
 object OdaEngineAvailability {
-    val isPackaged: Boolean by lazy {
-        try {
-            System.loadLibrary("OdaAndroidApp")
-            true
-        } catch (_: UnsatisfiedLinkError) {
-            false
-        } catch (_: SecurityException) {
-            false
-        }
-    }
+    const val isPackaged: Boolean = false
 }
