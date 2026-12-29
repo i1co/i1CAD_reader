@@ -79,6 +79,8 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var incomingHandled by remember { mutableStateOf(false) }
+    var showHistoryMenu by remember { mutableStateOf(false) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun refresh() {
@@ -129,7 +131,13 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
                             }
                         },
                         actions = {
-                            IconButton(onClick = { refresh() }) { Icon(Icons.Default.History, "Làm mới lịch sử") }
+                            Box {
+                                IconButton(onClick = { showHistoryMenu = true }) { Icon(Icons.Default.MoreVert, "Tùy chọn") }
+                                DropdownMenu(expanded = showHistoryMenu, onDismissRequest = { showHistoryMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Làm mới") }, onClick = { showHistoryMenu = false; refresh() })
+                                    DropdownMenuItem(text = { Text("Xóa lịch sử") }, onClick = { showHistoryMenu = false; confirmClearHistory = true })
+                                }
+                            }
                         }
                     )
                 },
@@ -208,6 +216,24 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
         if (busy) AlertDialog(onDismissRequest = {}, title = { Text("Đang nhập bản vẽ") }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) }, confirmButton = {})
         message?.let { msg ->
             AlertDialog(onDismissRequest = { message = null }, title = { Text("Không mở được tệp") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { message = null }) { Text("Đóng") } })
+        }
+        if (confirmClearHistory) {
+            AlertDialog(
+                onDismissRequest = { confirmClearHistory = false },
+                title = { Text("Xóa lịch sử bản vẽ?") },
+                text = { Text("Thao tác này xóa danh sách gần đây và các bản sao tệp CAD do ICAD Reader lưu trong bộ nhớ riêng.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClearHistory = false
+                        scope.launch {
+                            withContext(Dispatchers.IO) { library.clearHistory() }
+                            documents = emptyList()
+                            selected = null
+                        }
+                    }) { Text("Xóa") }
+                },
+                dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("Hủy") } }
+            )
         }
     }
 }
