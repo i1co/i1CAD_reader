@@ -94,7 +94,7 @@ class EntityRenderer {
         setLayers(drawing.layers)
         entities = drawing.entities
         // Phase 10: 로드 시 1회 공간 인덱스 구축 (renderBounds 와 동일한 region 사용).
-        index = SpatialIndex.build(drawing.entities, drawing.displayExtents ?: drawing.extents)
+        index = SpatialIndex.build(drawing.entities, drawing.extents ?: drawing.displayExtents)
         if (drawing.entityColors.isEmpty()) {
             entityColorByIdentity = emptyMap()
             return
