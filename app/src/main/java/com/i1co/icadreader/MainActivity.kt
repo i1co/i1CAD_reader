@@ -107,7 +107,7 @@ private fun IcadApp(library: CadLibrary, incomingUri: Uri?) {
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(::import)
+        uri?.let(::importDocument)
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Orange, background = Canvas)) {
