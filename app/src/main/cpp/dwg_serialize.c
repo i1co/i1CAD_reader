@@ -6,7 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define DWGB_MAX_INSERT_DEPTH 5
+/* Chặn block tự tham chiếu/cyclic reference nhưng cho phép bản vẽ thực tế lồng sâu hơn. */
+#define DWGB_MAX_INSERT_DEPTH 16
 #define DWGB_MAX_ENTITIES 500000
 #define DWGB_PI 3.14159265358979323846
 #define HATCH_ARC_MIN_SEGS 8
@@ -1379,9 +1380,25 @@ static void write_minsert(Writer *w, const Dwg_Data *dwg, const Dwg_Object *obj,
             double child_tx = lx - bpx, child_ty = ly - bpy;
             if (bh->entities && bh->num_owned > 0) {
                 for (BITCODE_BL i = 0; i < bh->num_owned; ++i) {
-                    if (*count_ptr >= DWGB_MAX_ENTITIES) return;
+                    if (*count_ptr >= DWGB_MAX_ENTITIES || !w->ok) return;
                     if (!bh->entities[i] || !bh->entities[i]->obj) continue;
                     write_entity(w, dwg, bh->entities[i]->obj,
+                                 child_tx, child_ty, new_sx, new_sy, new_rot,
+                                 depth + 1, count_ptr);
+                }
+            } else if (bh->first_entity && bh->first_entity->obj
+                       && bh->last_entity && bh->last_entity->obj) {
+                /* Some DWG versions expose block contents through the entity
+                 * handle range instead of BLOCK_HEADER.entities. Keep the same
+                 * fallback used by INSERT so MINSERT arrays are not silently blank. */
+                BITCODE_RL start = bh->first_entity->obj->index;
+                BITCODE_RL end = bh->last_entity->obj->index;
+                if (end >= dwg->num_objects) end = (BITCODE_RL)(dwg->num_objects - 1);
+                for (BITCODE_RL i = start; i <= end; ++i) {
+                    if (*count_ptr >= DWGB_MAX_ENTITIES || !w->ok) return;
+                    const Dwg_Object *child = &dwg->object[i];
+                    if (child->supertype != DWG_SUPERTYPE_ENTITY) continue;
+                    write_entity(w, dwg, child,
                                  child_tx, child_ty, new_sx, new_sy, new_rot,
                                  depth + 1, count_ptr);
                 }
@@ -1514,6 +1531,11 @@ uint8_t *dwgb_serialize(const Dwg_Data *dwg, size_t *out_len) {
     Writer w;
     memset(&w, 0, sizeof(Writer));
     w.ok = 1;
+
+    /* Parser state는 DWG 파일마다 초기화한다. XCLIP이 비정상 종료한 경우에도
+     * 이전 파일의 clip rectangle이 다음 파일에 남지 않게 한다. */
+    g_clip_on = 0;
+    g_clx0 = g_cly0 = g_clx1 = g_cly1 = 0.0;
 
     /* 레이어 캐시: 직렬화 동안만 유효 */
     layer_cache_init(&g_layer_cache, dwg);
