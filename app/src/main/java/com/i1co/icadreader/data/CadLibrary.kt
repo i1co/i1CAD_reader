@@ -93,6 +93,6 @@ class CadLibrary(context: Context) : SQLiteOpenHelper(context, "icad_library.db"
     }
 
     companion object {
-        val SUPPORTED_EXTENSIONS = setOf("dwg", "dxf", "dwf", "dwfx")
+        val SUPPORTED_EXTENSIONS = setOf("dwg")
     }
 }
