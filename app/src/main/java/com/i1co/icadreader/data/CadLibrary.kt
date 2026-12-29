@@ -51,6 +51,7 @@ class CadLibrary(context: Context) : SQLiteOpenHelper(context, "icad_library.db"
             put("last_position", "")
         }
         val id = writableDatabase.insertOrThrow("documents", null, values)
+        pruneHistory()
         return CadDocument(id, name, destination.absolutePath, ext, now, "")
     }
 
@@ -74,6 +75,16 @@ class CadLibrary(context: Context) : SQLiteOpenHelper(context, "icad_library.db"
             put("last_position", position)
             put("last_opened_at", System.currentTimeMillis())
         }, "id=?", arrayOf(id.toString()))
+    }
+
+    private fun pruneHistory() {
+        val db = writableDatabase
+        val expired = mutableListOf<String>()
+        db.rawQuery("SELECT local_path FROM documents ORDER BY last_opened_at DESC LIMIT -1 OFFSET 100", null).use { c ->
+            while (c.moveToNext()) expired += c.getString(0)
+        }
+        expired.forEach { File(it).delete() }
+        db.execSQL("DELETE FROM documents WHERE id NOT IN (SELECT id FROM documents ORDER BY last_opened_at DESC LIMIT 100)")
     }
 
     fun clearHistory() {
