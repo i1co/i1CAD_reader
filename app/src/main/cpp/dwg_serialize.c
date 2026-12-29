@@ -562,13 +562,27 @@ static void write_dimension(Writer *w, const Dwg_Data *dwg, const Dwg_Object *ob
             double new_sy = sy * csy;
             double new_rot = rot + crot;
 
+            /*
+             * DIMENSION anonymous blocks are stored in block-local coordinates.
+             * Their BLOCK_HEADER base point must be removed exactly as for INSERT.
+             * Without this compensation, dimension graphics (extension lines,
+             * arrows and labels) are translated away from the dimension's actual
+             * clone insertion point. This is especially visible in drawings with
+             * many dimension blocks and non-zero block base points.
+             */
+            double base_x = bh->base_pt.x;
+            double base_y = bh->base_pt.y;
+            affine_point(&base_x, &base_y, new_sx, new_sy, new_rot, 0.0, 0.0);
+            double child_tx = abs_x - base_x;
+            double child_ty = abs_y - base_y;
+
             int expanded = 0;
             if (bh->entities && bh->num_owned > 0) {
                 for (BITCODE_BL i = 0; i < bh->num_owned; ++i) {
                     if (*count_ptr >= DWGB_MAX_ENTITIES) break;
                     if (!bh->entities[i] || !bh->entities[i]->obj) continue;
                     write_entity(w, dwg, bh->entities[i]->obj,
-                                 abs_x, abs_y, new_sx, new_sy, new_rot,
+                                 child_tx, child_ty, new_sx, new_sy, new_rot,
                                  depth + 1, count_ptr);
                     expanded++;
                 }
@@ -582,7 +596,7 @@ static void write_dimension(Writer *w, const Dwg_Data *dwg, const Dwg_Object *ob
                     const Dwg_Object *child = &dwg->object[i];
                     if (child->supertype != DWG_SUPERTYPE_ENTITY) continue;
                     write_entity(w, dwg, child,
-                                 abs_x, abs_y, new_sx, new_sy, new_rot,
+                                 child_tx, child_ty, new_sx, new_sy, new_rot,
                                  depth + 1, count_ptr);
                     expanded++;
                 }
