@@ -33,14 +33,15 @@ private val Orange = Color(0xFFFF851B)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { IcadHome(initialUri = intent?.data) }
+        val incomingUri = intent?.data ?: if (intent?.action == Intent.ACTION_SEND) intent?.getParcelableExtra(Intent.EXTRA_STREAM) else null
+        setContent { IcadHome(initialUri = incomingUri) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IcadHome(initialUri: android.net.Uri? = null) {
-    var selectedFile by remember { mutableStateOf(initialUri?.lastPathSegment ?: if (intent?.action == Intent.ACTION_SEND) "Tệp được chia sẻ" else null) }
+    var selectedFile by remember { mutableStateOf(initialUri?.lastPathSegment) }
     var search by remember { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { selectedFile = it.lastPathSegment ?: "Bản vẽ CAD đã chọn" }
